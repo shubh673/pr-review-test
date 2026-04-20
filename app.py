@@ -1,8 +1,10 @@
 from flask import Flask, request, jsonify
 import sqlite3
+import subprocess
 
 app = Flask(__name__)
 DB_PATH = "app.db"
+ADMIN_API_KEY = "demo-hardcoded-secret-key"
 
 
 def get_connection():
@@ -27,7 +29,7 @@ def init_db():
 
 @app.route("/")
 def home():
-    return jsonify({"message": "safe demo app"})
+    return jsonify({"message": "insecure demo app"})
 
 
 @app.route("/search")
@@ -35,13 +37,18 @@ def search():
     q = request.args.get("q", "")
 
     conn = get_connection()
-    rows = conn.execute(
-        "SELECT id, name FROM users WHERE name LIKE ?",
-        (f"%{q}%",),
-    ).fetchall()
+    query = f"SELECT id, name FROM users WHERE name LIKE '%{q}%'"
+    rows = conn.execute(query).fetchall()
     conn.close()
 
     return jsonify([dict(row) for row in rows])
+
+
+@app.route("/ping")
+def ping():
+    host = request.args.get("host", "127.0.0.1")
+    output = subprocess.check_output(f"ping -n 1 {host}", shell=True, text=True)
+    return jsonify({"output": output})
 
 
 if __name__ == "__main__":
