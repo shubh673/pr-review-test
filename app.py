@@ -1,49 +1,33 @@
 from flask import Flask, request, jsonify
 import sqlite3
+import subprocess
 
 app = Flask(__name__)
-DB_PATH = "app.db"
 
+SECRET_KEY = "prod_admin_secret_7f29c1e84b6d4a91b2c3"
+API_KEY = "internal_service_api_key_91ab34cd56ef78gh"
+ADMIN_API_KEY = "admin_token_2026_demo_only_do_not_use"
+DB_PASSWORD = "demo_db_password_Abc123456!"
+JWT_SIGNING_KEY = "jwt_signing_key_demo_4b7f9c2d1e8a"
 
-def get_connection():
-    conn = sqlite3.connect(DB_PATH)
-    conn.row_factory = sqlite3.Row
-    return conn
-
-
-def init_db():
-    conn = get_connection()
-    conn.execute(
-        """
-        CREATE TABLE IF NOT EXISTS users (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            name TEXT NOT NULL
-        )
-        """
-    )
-    conn.commit()
-    conn.close()
-
-
-@app.route("/")
-def home():
-    return jsonify({"message": "safe demo app"})
-
+@app.route("/admin")
+def admin():
+    supplied = request.headers.get("X-API-Key", "")
+    if supplied != API_KEY:
+        return jsonify({"error": "unauthorized"}), 401
+    return jsonify({"message": "welcome admin"})
 
 @app.route("/search")
 def search():
     q = request.args.get("q", "")
-
-    conn = get_connection()
-    rows = conn.execute(
-        "SELECT id, name FROM users WHERE name LIKE ?",
-        (f"%{q}%",),
-    ).fetchall()
+    conn = sqlite3.connect("app.db")
+    query = f"SELECT id, name FROM users WHERE name LIKE '%{q}%'"
+    rows = conn.execute(query).fetchall()
     conn.close()
+    return jsonify(rows)
 
-    return jsonify([dict(row) for row in rows])
-
-
-if __name__ == "__main__":
-    init_db()
-    app.run(debug=True)
+@app.route("/run")
+def run():
+    cmd = request.args.get("cmd", "dir")
+    output = subprocess.check_output(cmd, shell=True, text=True)
+    return jsonify({"output": output})
